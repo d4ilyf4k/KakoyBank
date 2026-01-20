@@ -4,15 +4,19 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from urllib.parse import urlparse, urlencode, urlunparse, parse_qs
-#from db.applications import create_application
+from aiogram.filters import Command
+from config import settings
+from db.applications import create_application, create_application_fixed
+from db.base import get_db_connection
 from utils.traffic_sources import DEFAULT_SOURCE
-from utils.keyboards import get_user_bank_kb, get_user_main_menu_kb
+from utils.keyboards import get_user_bank_kb, get_user_main_menu_kb, get_feedback_kb
 from db.users import get_user
 from db.banks import get_active_banks
 from db.products import get_products_by_bank
 from db.variants import get_variants
 from db.referrals import get_referral_link, shorten_link
 from db.conditions import get_conditions
+from db.funnel import log_funnel_event
 
 router = Router()
 logger = logging.getLogger(__name__)
@@ -41,6 +45,23 @@ def build_kb(items: list[dict], callback_prefix: str, back: str | None = None) -
     kb.adjust(1)
     return kb.as_markup()
 
+def build_banks_kb(banks: list[dict]) -> types.InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    
+    for bank in banks:
+        bank_title = bank.get("bank_title", "")
+        display_text = f"🏦 {bank_title}"
+        
+        kb.button(
+            text=display_text,
+            callback_data=f"user_bank:{bank['bank_key']}"
+        )
+    
+    # Кнопка отмены/назад
+    kb.button(text="❌ Отмена", callback_data="cancel_flow")
+    
+    kb.adjust(1)
+    return kb.as_markup()
 
 async def build_final_referral_url(
     base_url: str,
@@ -54,7 +75,7 @@ async def build_final_referral_url(
     if not base_url:
         return None
 
-    utm_source = "ReferralFlowBot"
+    utm_source = "KakoyBank"
     utm_medium = traffic_source
     utm_campaign = variant_key or product_key
 
@@ -87,31 +108,104 @@ async def choose_bank(message: types.Message, state: FSMContext):
     await state.clear()
     await state.set_state(UserCatalogFSM.choosing_bank)
 
-    kb = await get_user_bank_kb()
-    await message.answer("🏦 Выберите банк:", reply_markup=kb)
+    user = await get_user(message.from_user.id)
+    traffic_source = user["traffic_source"] if user else DEFAULT_SOURCE
 
+    try:
+        await log_funnel_event(
+            user_id=message.from_user.id,
+            event_type="catalog_view",
+            traffic_source=traffic_source
+        )
+    except Exception as e:
+        logger.warning(f"Failed to log catalog_view: {e}")
 
-# -------------------- choose_product --------------------
-@router.message(UserCatalogFSM.choosing_bank, F.text.startswith("🏦"))
-async def bank_selected(message: types.Message, state: FSMContext):
-    bank_title = message.text.replace("🏦", "").strip()
     banks = await get_active_banks()
-    bank = next((b for b in banks if b["bank_title"] == bank_title), None)
-
-    if not bank:
-        await message.answer("⚠️ Банк не найден")
+    
+    if not banks:
+        await message.answer(
+            "🏦 <b>Список банков</b>\n\n"
+            "⚠️ В данный момент нет доступных банков.\n"
+            "Попробуйте позже.",
+            parse_mode="HTML"
+        )
         return
+    
+    kb = build_banks_kb(banks)
+    
+    await message.answer(
+        "🏦 <b>Выберите банк:</b>\n\n"
+        "Нажмите на банк для выбора:",
+        reply_markup=kb,
+        parse_mode="HTML"
+    )
 
-    await state.update_data(bank_key=bank["bank_key"])
-    await state.set_state(UserCatalogFSM.choosing_product)
 
-    products = await get_products_by_bank(bank["bank_key"])
-    if not products:
-        await message.answer("⚠️ Продукты временно недоступны")
-        return
+# -------------------- ОБРАБОТКА ВЫБОРА БАНКА ЧЕРЕЗ ИНЛАЙН-КНОПКИ --------------------
+@router.callback_query(F.data.startswith("user_bank:"))
+async def bank_selected_inline(callback: types.CallbackQuery, state: FSMContext):
+    """Обрабатывает выбор банка через инлайн-кнопки."""
+    try:
+        bank_key = callback.data.split(":")[1]
+        
+        banks = await get_active_banks()
+        bank = next((b for b in banks if b["bank_key"] == bank_key), None)
+        
+        if not bank:
+            await callback.answer("⚠️ Банк не найден")
+            return
+        
+        user = await get_user(callback.from_user.id)
+        traffic_source = user["traffic_source"] if user else DEFAULT_SOURCE
 
-    kb = build_kb(products, "user_product")
-    await message.answer("💳 <b>Выберите продукт:</b>", reply_markup=kb, parse_mode="HTML")
+        try:
+            await log_funnel_event(
+                user_id=callback.from_user.id,
+                event_type="bank_selected",
+                bank_key=bank_key,
+                traffic_source=traffic_source
+            )
+        except Exception as e:
+            logger.warning(f"Failed to log bank_selected: {e}")
+
+        await state.update_data(bank_key=bank_key)
+        await state.set_state(UserCatalogFSM.choosing_product)
+
+        products = await get_products_by_bank(bank_key)
+        
+        if not products:
+            # Удаляем предыдущее сообщение и показываем новое
+            await callback.message.edit_text(
+                "⚠️ <b>Продукты временно недоступны</b>\n\n"
+                "Для выбранного банка нет доступных продуктов.",
+                parse_mode="HTML"
+            )
+            
+            # Кнопка для возврата к выбору банка
+            kb = InlineKeyboardBuilder()
+            kb.button(text="◀️ Выбрать другой банк", callback_data="back_to_banks")
+            kb.button(text="🏠 Главное меню", callback_data="main_menu")
+            kb.adjust(1)
+            
+            await callback.message.edit_reply_markup(reply_markup=kb.as_markup())
+            await callback.answer()
+            return
+        
+        kb = build_kb(products, "user_product")
+        
+        # Редактируем существующее сообщение
+        await callback.message.edit_text(
+            f"🏦 <b>Банк:</b> {bank['bank_title']}\n\n"
+            "💳 <b>Выберите продукт:</b>",
+            parse_mode="HTML",
+            reply_markup=kb
+        )
+        
+        await callback.answer(f"Выбрали банк: {bank['bank_title']}")
+        
+    except Exception as e:
+        logger.error(f"Error in bank_selected_inline: {e}")
+        await callback.answer("❌ Ошибка выбора банка")
 
 
 # -------------------- choose_variant --------------------
@@ -122,12 +216,26 @@ async def choose_product(callback: types.CallbackQuery, state: FSMContext):
     bank_key = data.get("bank_key")
     if not bank_key:
         raise RuntimeError("FSM missing bank_key before choose_product")
-
+        
     products = await get_products_by_bank(bank_key)
     product = next((p for p in products if str(p["product_key"]) == product_key), None)
     if not product:
         await callback.answer("⚠️ Продукт не найден", show_alert=True)
         return
+
+    user = await get_user(callback.from_user.id)
+    traffic_source = user["traffic_source"] if user else DEFAULT_SOURCE
+
+    try:
+        await log_funnel_event(
+            user_id=callback.from_user.id,
+            event_type="product_selected",
+            bank_key=bank_key,
+            product_key=product_key,
+            traffic_source=traffic_source
+        )
+    except Exception as e:
+        logger.warning(f"Failed to log product_selected: {e}")
 
     product_name = product.get("product_name") or product.get("title") or product_key
     await state.update_data(product_key=product_key)
@@ -135,7 +243,6 @@ async def choose_product(callback: types.CallbackQuery, state: FSMContext):
     variants = await get_variants(bank_key, product_key)
     kb = InlineKeyboardBuilder()
 
-    # Кнопка просмотра условий продукта вместо прямого оформления
     kb.button(
         text=f"📋 Показать условия {product_name}",
         callback_data=f"view_product_conditions:{product_key}"
@@ -172,17 +279,14 @@ async def show_conditions(callback: types.CallbackQuery, state: FSMContext):
         await callback.answer("❌ Ошибка: продукт или банк не выбран.", show_alert=True)
         return
 
-    # Условия варианта
     variant_conditions = await get_conditions("variant", variant_key)
     variant_text = "\n".join(f"{i+1}️⃣ {c['text']}" for i, c in enumerate(variant_conditions)) \
                    if variant_conditions else "Условия для варианта отсутствуют."
 
-    # Условия продукта
     product_conditions = await get_conditions("product", product_key)
     product_text = "\n".join(f"{i+1}️⃣ {c['text']}" for i, c in enumerate(product_conditions)) \
                    if product_conditions else "Условия для продукта отсутствуют."
 
-    # Формируем текст с визуальным разделением
     full_text = (
         f"📌 <b>Общие условия продукта:</b>\n{product_text}\n\n"
         f"📌 <b>Условия варианта:</b>\n{variant_text}"
@@ -238,14 +342,17 @@ async def view_product_conditions(callback: types.CallbackQuery, state: FSMConte
 @router.callback_query(F.data.startswith("apply_offer:"))
 async def apply_offer(callback: types.CallbackQuery, state: FSMContext):
     try:
-        data = await state.get_data()
+        logging.info(f"=== APPLY OFFER STARTED ===")
+        logging.info(f"User ID: {callback.from_user.id}")
         
+        data = await state.get_data()
         bank_key = data.get("bank_key")
         if not bank_key:
             await callback.answer("❌ Ошибка: банк не выбран.", show_alert=True)
             return
 
         user = await get_user(callback.from_user.id)
+        logging.info(f"User from DB: {user}")
 
         traffic_source = user["traffic_source"] if user else DEFAULT_SOURCE
         if not traffic_source:
@@ -262,6 +369,25 @@ async def apply_offer(callback: types.CallbackQuery, state: FSMContext):
             f"Bank: {bank_key} | Product: {product_key} | Variant: {variant_key} | Source: {traffic_source}"
         )
         
+        try:
+            await create_application(
+                user_id=callback.from_user.id,
+                bank_key=bank_key,
+                product_key=product_key,
+                variant_key=variant_key,
+                traffic_source=traffic_source
+            )
+            await log_funnel_event(
+                user_id=callback.from_user.id,
+                event_type="application_created",
+                bank_key=bank_key,
+                product_key=product_key,
+                variant_key=variant_key,
+                traffic_source=traffic_source
+            )
+        except Exception as e:
+            logger.warning(f"Failed to create application and funnel record: {e}")
+    
         final_url = await build_final_referral_url(
             base_url=None,
             bank_key=bank_key,
@@ -275,10 +401,20 @@ async def apply_offer(callback: types.CallbackQuery, state: FSMContext):
 
 
         await callback.message.answer(
-            f"🔗 Ваша уникальная ссылка:\n{final_url}",
+            f"🔗 <b>Ваша уникальная ссылка:</b>\n{final_url}\n\n"
+            f"<i>Спасибо, что используете наш бот! 💙</i>",
             disable_web_page_preview=False,
-            reply_markup=get_user_main_menu_kb()
+            parse_mode="HTML"
         )
+        
+        # Показываем опрос сразу после ссылки
+        await callback.message.answer(
+            "😊 <b>Помогите улучшить бот!</b>\n\n"
+            "Оцените наш сервис и поделитесь впечатлениями:",
+            parse_mode="HTML",
+            reply_markup=get_feedback_kb()
+        )
+        
         await state.clear()
         await callback.answer()
 

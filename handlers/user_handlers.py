@@ -1,14 +1,13 @@
 from aiogram import Router, F, types
 from aiogram.fsm.context import FSMContext
-from aiogram.types import ReplyKeyboardRemove
 import logging
-
+from .profile_handler import format_profile_text
 from db.users import (
     delete_user_all_data
 )
 from utils.keyboards import (
-    get_start_kb,
-    get_user_main_menu_kb
+    get_consent_kb,
+    get_edit_profile_kb
 )
 
 router = Router()
@@ -17,7 +16,7 @@ logger = logging.getLogger(__name__)
 # =========================
 # 🗑 УДАЛЕНИЕ ДАННЫХ
 # =========================
-@router.message(F.text == "🗑 Очистить историю")
+@router.message(F.text == "🗑 Удалить данные")
 async def clear_history(message: types.Message):
     user_id = message.from_user.id
     logger.info("User %s requested data deletion", user_id)
@@ -46,15 +45,11 @@ async def clear_history(message: types.Message):
         else:
             logger.info("User %s has no data to delete", user_id)
             await message.answer(
-                "📭 <b>Данные не найдены</b>\n\n"
-                "Похоже, вы ещё не зарегистрированы.",
-                parse_mode="HTML",
-                reply_markup=types.InlineKeyboardMarkup(
-                    inline_keyboard=[
-                        [types.InlineKeyboardButton(text="📝 Начать регистрацию", callback_data="start_registration")]
-                    ]
-                )
-            )
+            "📭 <b>Данные не найдены</b>\n\n"
+            "Похоже, вы ещё не зарегистрированы.\n"
+            "Начните с команды /start",
+            parse_mode="HTML"
+        )
 
     except Exception as e:
         logger.exception(
@@ -77,25 +72,35 @@ async def start_over_callback(callback: types.CallbackQuery, state: FSMContext):
     logger.info("User %s started over", user_id)
     await state.clear()
     await callback.message.answer(
-        "🌟 <b>Добро пожаловать в бот «Рефералы Банков»!</b>\n\n"
-        "Этот бот поможет вам:\n"
-        "✅ Получать партнёрские ссылки\n"
-        "✅ Отслеживать статус заявок\n"
-        "✅ Видеть расчёт бонусов\n\n"
-        "Для начала работы нажмите кнопку ниже 👇",
+        "🌟 <b>Добро пожаловать!</b>\n\n"
+        "<b>🤖 Что делает бот:</b>\n"
+        "✅ Ведёт только на официальный сайт банка\n"
+        "✅ Показывает актуальную информацию и акции\n"
+        "✅ Помогает в выборе карт для себя и не только\n\n"
+        
+        "<b>ℹ️ Для аналитики и отчётности банкам</b> мы можем сохранить ваше ФИО.\n"
+        "Это <u>не обязательно</u>. Вы можете пользоваться ботом без этого.\n\n"
+        
+        "<i>Подробнее — команда /privacy</i>\n\n"
+        
+        "<b>Хотите помочь нам улучшить сервис?</b>",
         parse_mode="HTML",
-        reply_markup=get_start_kb()
+        reply_markup=get_consent_kb()
     )
     await callback.answer()
 
 @router.callback_query(F.data == "cancel_edit")
 async def cancel_edit_profile(callback: types.CallbackQuery, state: FSMContext):
-    # Сбрасываем состояние FSM
     await state.clear()
-
-    # Отправляем пользователя в главное меню
-    await callback.message.answer(
-        "Вы вернулись в главное меню:",
-        reply_markup=get_user_main_menu_kb()
-    )
+    
+    try:
+        profile_text = await format_profile_text(callback.from_user.id)
+        await callback.message.edit_text(
+            profile_text,
+            reply_markup=get_edit_profile_kb(),
+            parse_mode="HTML"
+        )
+    except ValueError:
+        await callback.message.edit_text("Ошибка: профиль не найден.")
+    
     await callback.answer()

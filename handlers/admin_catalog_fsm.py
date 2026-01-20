@@ -14,13 +14,13 @@ logging.basicConfig(level=logging.INFO)
 # STATES
 # ==========================
 class AdminCatalogFSM(StatesGroup):
-    menu = State()          # главное меню каталога
-    banks = State()         # список банков
+    menu = State()
+    banks = State()
     add_bank_key = State()
     add_bank_title = State()
-    add_bank_name = State()  # полное название банка
+    add_bank_name = State()
     edit_bank_title = State()
-    products = State()      # продукты банка
+    products = State()
     add_product_key = State()
     add_product_title = State()
 

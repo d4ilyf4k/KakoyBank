@@ -13,8 +13,6 @@ from core.bot_instance import setup_bot
 from aiogram.types import BotCommand
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from jobs.weekly_report_job import send_weekly_report
-
-
 async def set_bot_commands(bot: Bot):
     commands = [
         BotCommand(command="start", description="Начать работу"),
@@ -46,4 +44,4 @@ async def main():
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(main())    

@@ -1,6 +1,15 @@
+import sys
 from typing import Optional, List
 from .base import get_db_connection
+import logging
 
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    stream=sys.stdout
+)
+logger = logging.getLogger(__name__)
 # =========================
 # APPLICATIONS (future-ready)
 # =========================
@@ -13,21 +22,78 @@ async def create_application(
     traffic_source: str | None = None,
 ):
     async with get_db_connection() as db:
-        query = """
-            INSERT INTO applications (
-                user_id,
-                bank_key,
-                product_key,
-                variant_key,
-                traffic_source,
-                created_at,
-                updated_at
-            )
-            VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        """
-        await db.execute(query, (user_id, bank_key, product_key, variant_key, traffic_source))
-        await db.commit()
+        try:
+            actual_traffic_source = traffic_source if traffic_source is not None else 'unknown'        
+            query = """
+                INSERT OR IGNORE INTO applications (
+                    user_id,
+                    bank_key,
+                    product_key,
+                    variant_key,
+                    traffic_source
+                )
+                VALUES (?, ?, ?, ?, ?)
+            """
+            cursor = await db.execute(query, (
+                user_id, 
+                bank_key, 
+                product_key, 
+                variant_key, 
+                actual_traffic_source
+            ))
+            await db.commit()
+            
+            if cursor.rowcount > 0:
+                logger.info(f"✅ Created application for user {user_id}, bank: {bank_key}, product: {product_key}")
+                return cursor.lastrowid
+            else:
+                logger.info(f"⚠️ Application already exists for user {user_id}, bank: {bank_key}, product: {product_key}")
+                return None
+        except Exception as e:
+            logger.error(f"❌ Failed to create application: {e}")
+            raise
 
+async def create_application_fixed(
+    user_id: int,
+    bank_key: str,
+    product_key: str,
+    variant_key: str | None = None,
+    traffic_source: str | None = None,
+):
+    """Версия без UNIQUE constraint для теста"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    async with get_db_connection() as db:
+        try:
+            actual_traffic_source = traffic_source if traffic_source is not None else 'unknown'        
+            query = """
+                INSERT INTO applications (
+                    user_id,
+                    bank_key,
+                    product_key,
+                    variant_key,
+                    traffic_source,
+                    created_at,
+                    updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            """
+            cursor = await db.execute(query, (
+                user_id, 
+                bank_key, 
+                product_key, 
+                variant_key, 
+                actual_traffic_source
+            ))
+            await db.commit()
+            
+            logger.info(f"✅ Создана заявка ID {cursor.lastrowid}")
+            return cursor.lastrowid
+                
+        except Exception as e:
+            logger.error(f"❌ Ошибка: {e}")
+            raise
 
 async def get_application_by_id(application_id: int) -> Optional[dict]:
     async with get_db_connection() as db:

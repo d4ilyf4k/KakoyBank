@@ -2,50 +2,10 @@ from typing import List, Dict
 from .base import get_db_connection
 
 # =========================
-# ADMIN FINANCE — SUMMARY
-# =========================
-
-async def get_admin_finance_summary(days: int = 30) -> Dict:
-    """
-    Возвращает сводку по пользователям и количеству заявок.
-    Доход и статусы не учитываются.
-    """
-    async with get_db_connection() as db:
-        cur = await db.execute("SELECT COUNT(DISTINCT user_id) AS total_users FROM users")
-        row = await cur.fetchone()
-        return {
-            "total_users": row["total_users"] if row else 0,
-            "total_confirmed": 0,
-            "total_bonus": 0,
-        }
-
-# =========================
-# FINANCE DETAILS
-# =========================
-
-async def get_admin_finance_details() -> List[Dict]:
-    """
-    Детальный список заявок из таблицы applications
-    без статусов и доходов.
-    """
-    async with get_db_connection() as db:
-        async with db.execute("""
-            SELECT id, user_id, bank_key, product_key, variant_key, created_at
-            FROM applications
-            ORDER BY created_at DESC
-        """) as cursor:
-            rows = await cursor.fetchall()
-            return [dict(row) for row in rows]
-
-# =========================
 # TRAFFIC OVERVIEW
 # =========================
 
 async def get_admin_traffic_overview() -> List[Dict]:
-    """
-    Подсчёт пользователей и уникальных продуктов по источникам трафика.
-    Учитывает variant_key.
-    """
     async with get_db_connection() as db:
         async with db.execute("""
             SELECT traffic_source, COUNT(DISTINCT user_id) AS users
@@ -94,34 +54,13 @@ async def get_admin_traffic_finance_projection() -> Dict:
         total_users = row["total_users"] if row else 0
         return {"total_users": total_users}
 
-# =========================
-# USER-SPECIFIC FINANCE
-# =========================
 
 async def get_user_applications(user_id: int) -> List[Dict]:
-    """
-    Список всех заявок пользователя.
-    """
+    """Return list of applications for a given user."""
     async with get_db_connection() as db:
-        async with db.execute("""
-            SELECT id, bank_key, product_key, variant_key, created_at
-            FROM applications
-            WHERE user_id = ?
-            ORDER BY created_at DESC
-        """, (user_id,)) as cursor:
-            rows = await cursor.fetchall()
-            return [dict(row) for row in rows]
-
-async def get_user_finance_summary(user_id: int) -> Dict:
-    """
-    Сводка по заявкам пользователя.
-    Доходы и статусы не учитываются.
-    """
-    apps = await get_user_applications(user_id)
-    return {
-        "approved_sum": 0,
-        "pending_sum": 0,
-        "total_applications": len(apps)
-    }
-
-
+        cur = await db.execute(
+            "SELECT * FROM applications WHERE user_id = ? ORDER BY created_at DESC",
+            (user_id,)
+        )
+        rows = await cur.fetchall()
+        return [dict(r) for r in rows]

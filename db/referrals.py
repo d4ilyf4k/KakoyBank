@@ -112,7 +112,7 @@ async def update_referral_link(
     product_key: str,
     base_url: str,
     variant_key: str | None = None,
-    utm_source: str = "ReferralFlowBot",
+    utm_source: str = "KakoyBank",
     utm_medium: str = "referral",
     utm_campaign: str = "default",
 ) -> bool:

@@ -12,13 +12,3 @@ def is_valid_date(date_str: str) -> bool:
         return True
     except ValueError:
         return False
-    
-def normalize_phone(phone: str) -> str | None:
-    digits = re.sub(r"\D", "", phone)
-
-    if len(digits) == 11 and digits[0] in ("7", "8"):
-        return "7" + digits[1:]
-    if len(digits) == 10:
-        return "7" + digits
-
-    return None
