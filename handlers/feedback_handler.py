@@ -242,7 +242,6 @@ async def publish_feedback_to_channel(bot, user_info: str, user_id: int, rating:
     message_text = (
         f"📝 <b>НОВЫЙ ОТЗЫВ</b>\n\n"
         f"👤 <b>От:</b> {user_info}\n"
-        f"🆔 <b>ID:</b> <code>{user_id}</code>\n"
         f"⭐ <b>Оценка:</b> {rating}★\n\n"
         f"💬 <b>Текст отзыва:</b>\n"
         f"{feedback_text}\n\n"
