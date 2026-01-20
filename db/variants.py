@@ -42,9 +42,9 @@ async def get_variant(bank_key: str, product_key: str, variant_key: str) -> dict
 async def get_variants(bank_key: str, product_key: str):
     async with get_db_connection() as db:
         query = """
-            SELECT variant_key, title
+            SELECT variant_key, title, description, is_active
             FROM variants
-            WHERE bank_key = ? AND product_key = ?
+            WHERE bank_key = ? AND product_key = ? AND is_active = 1
             ORDER BY id
         """
         async with db.execute(query, (bank_key, product_key)) as cursor:

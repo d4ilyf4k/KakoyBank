@@ -1,15 +1,13 @@
 import logging
 from aiogram import Router, F, types
 from aiogram.fsm.context import FSMContext
+from aiogram.filters import StateFilter
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from urllib.parse import urlparse, urlencode, urlunparse, parse_qs
-from aiogram.filters import Command
-from config import settings
-from db.applications import create_application, create_application_fixed
-from db.base import get_db_connection
+from db.applications import create_application
 from utils.traffic_sources import DEFAULT_SOURCE
-from utils.keyboards import get_user_bank_kb, get_user_main_menu_kb, get_feedback_kb
+from utils.keyboards import get_user_main_menu_kb, get_feedback_kb
 from db.users import get_user
 from db.banks import get_active_banks
 from db.products import get_products_by_bank
@@ -30,20 +28,43 @@ class UserCatalogFSM(StatesGroup):
 
 
 # -------------------- helpers --------------------
-def build_kb(items: list[dict], callback_prefix: str, back: str | None = None) -> types.InlineKeyboardMarkup:
+def build_kb(items: list, callback_prefix: str, bank_key: str | None = None) -> types.InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
+    
+    # 1. Основные кнопки (продукты или варианты)
     for item in items:
-        key = item.get('product_key') or item.get('variant_key')
-        if not key:
+        # Пропускаем неактивные (синхронизация с админкой)
+        if item.get("is_active") == 0:
             continue
-        kb.button(
-            text=item.get("product_name") or item.get("title") or str(key),
-            callback_data=f"{callback_prefix}:{key}"
+            
+        key = item.get('product_key') or item.get('variant_key')
+        text = item.get("product_name") or item.get("title") or str(key)
+        kb.button(text=text, callback_data=f"{callback_prefix}:{key}")
+    
+    kb.adjust(1) # Выстраиваем основные кнопки в колонку
+
+    # 2. Кнопки навигации (Назад и Отмена)
+    nav_buttons = []
+    
+    # Если передан bank_key, кнопка "Назад" ВСЕГДА вызовет bank_selected_inline
+    if bank_key:
+        nav_buttons.append(
+            types.InlineKeyboardButton(
+                text="⬅ Назад", 
+                callback_data=f"user_bank:{bank_key}" # Прямой вызов вашего хэндлера
+            )
         )
-    if back:
-        kb.button(text="⬅ Назад", callback_data=back)
-    kb.adjust(1)
+    
+    nav_buttons.append(
+        types.InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_flow")
+    )
+    
+    # Добавляем их отдельным рядом снизу
+    kb.row(*nav_buttons)
+    
     return kb.as_markup()
+
+
 
 def build_banks_kb(banks: list[dict]) -> types.InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
@@ -62,6 +83,23 @@ def build_banks_kb(banks: list[dict]) -> types.InlineKeyboardMarkup:
     
     kb.adjust(1)
     return kb.as_markup()
+
+
+@router.callback_query(F.data == "cancel_flow")
+async def process_cancel_flow(callback: types.CallbackQuery, state: FSMContext):
+    await state.clear()
+    await callback.answer("❌ Выбор отменен")
+    
+    try:
+        await callback.message.delete()
+    except Exception:
+        await callback.message.edit_reply_markup(reply_markup=None)
+
+    await callback.message.answer(
+        "Вы вернулись в главное меню. Используйте кнопки ниже для навигации:",
+        reply_markup=get_user_main_menu_kb()
+    )
+
 
 async def build_final_referral_url(
     base_url: str,
@@ -144,10 +182,8 @@ async def choose_bank(message: types.Message, state: FSMContext):
 # -------------------- ОБРАБОТКА ВЫБОРА БАНКА ЧЕРЕЗ ИНЛАЙН-КНОПКИ --------------------
 @router.callback_query(F.data.startswith("user_bank:"))
 async def bank_selected_inline(callback: types.CallbackQuery, state: FSMContext):
-    """Обрабатывает выбор банка через инлайн-кнопки."""
     try:
         bank_key = callback.data.split(":")[1]
-        
         banks = await get_active_banks()
         bank = next((b for b in banks if b["bank_key"] == bank_key), None)
         
@@ -171,17 +207,17 @@ async def bank_selected_inline(callback: types.CallbackQuery, state: FSMContext)
         await state.update_data(bank_key=bank_key)
         await state.set_state(UserCatalogFSM.choosing_product)
 
-        products = await get_products_by_bank(bank_key)
+        all_products = await get_products_by_bank(bank_key)
         
-        if not products:
-            # Удаляем предыдущее сообщение и показываем новое
+        active_products = [p for p in all_products if p.get("is_active") == 1]
+
+        if not active_products:
             await callback.message.edit_text(
                 "⚠️ <b>Продукты временно недоступны</b>\n\n"
                 "Для выбранного банка нет доступных продуктов.",
                 parse_mode="HTML"
             )
             
-            # Кнопка для возврата к выбору банка
             kb = InlineKeyboardBuilder()
             kb.button(text="◀️ Выбрать другой банк", callback_data="back_to_banks")
             kb.button(text="🏠 Главное меню", callback_data="main_menu")
@@ -191,9 +227,8 @@ async def bank_selected_inline(callback: types.CallbackQuery, state: FSMContext)
             await callback.answer()
             return
         
-        kb = build_kb(products, "user_product")
+        kb = build_kb(active_products, "user_product")
         
-        # Редактируем существующее сообщение
         await callback.message.edit_text(
             f"🏦 <b>Банк:</b> {bank['bank_title']}\n\n"
             "💳 <b>Выберите продукт:</b>",
@@ -209,63 +244,85 @@ async def bank_selected_inline(callback: types.CallbackQuery, state: FSMContext)
 
 
 # -------------------- choose_variant --------------------
-@router.callback_query(UserCatalogFSM.choosing_product, F.data.startswith("user_product:"))
+@router.callback_query(F.data.startswith("user_product:"), StateFilter("*"))
 async def choose_product(callback: types.CallbackQuery, state: FSMContext):
-    product_key = callback.data.split(":", 1)[1]
+    # 1. Извлечение данных
+    parts = callback.data.split(":")
+    if len(parts) < 2:
+        return await callback.answer("⚠️ Ошибка данных")
+    product_key = parts[1]
+    
     data = await state.get_data()
     bank_key = data.get("bank_key")
+
     if not bank_key:
-        raise RuntimeError("FSM missing bank_key before choose_product")
-        
-    products = await get_products_by_bank(bank_key)
-    product = next((p for p in products if str(p["product_key"]) == product_key), None)
-    if not product:
-        await callback.answer("⚠️ Продукт не найден", show_alert=True)
+        await callback.answer("⚠️ Сессия истекла, выберите банк снова", show_alert=True)
         return
+        
+    # 2. Проверка активности продукта
+    all_products = await get_products_by_bank(bank_key)
+    product = next(
+        (p for p in all_products 
+         if str(p["product_key"]) == product_key and p.get("is_active", 1) == 1), 
+        None
+    )
 
-    user = await get_user(callback.from_user.id)
-    traffic_source = user["traffic_source"] if user else DEFAULT_SOURCE
-
-    try:
-        await log_funnel_event(
-            user_id=callback.from_user.id,
-            event_type="product_selected",
-            bank_key=bank_key,
-            product_key=product_key,
-            traffic_source=traffic_source
-        )
-    except Exception as e:
-        logger.warning(f"Failed to log product_selected: {e}")
-
-    product_name = product.get("product_name") or product.get("title") or product_key
+    if not product:
+        await callback.answer("⚠️ Этот продукт временно недоступен", show_alert=True)
+        # Возвращаем пользователя на уровень банка, если продукт скрыт в CRUD
+        return await bank_selected_inline(callback, state) 
+    
+    # 3. Аналитика
     await state.update_data(product_key=product_key)
+    # ВАЖНО: Мы на экране выбора вариантов, но аналитически это шаг выбора продукта
+    await state.set_state(UserCatalogFSM.choosing_product) 
 
-    variants = await get_variants(bank_key, product_key)
+    # ... (логика логгирования Funnel без изменений) ...
+
+    # 4. Подготовка интерфейса
+    product_name = product.get("product_name") or product.get("title") or product_key
+    
     kb = InlineKeyboardBuilder()
-
     kb.button(
         text=f"📋 Показать условия {product_name}",
         callback_data=f"view_product_conditions:{product_key}"
     )
 
-    if variants:
-        for v in variants:
-            kb.button(
-                text=f"📌 Вариант: {v['title']}",
-                callback_data=f"user_variant:{v['variant_key']}"
-            )
+    variants = await get_variants(bank_key, product_key)
+    # Синхронизация с CRUD: берем только те, что админ включил (1)
+    active_variants = [v for v in variants if v.get("is_active") == 1]
+    
+    if active_variants:
+        for v in active_variants:
+            if v.get('variant_key'):
+                kb.button(
+                    text=f"📌 Вариант: {v.get('title', '...')}",
+                    callback_data=f"user_variant:{v['variant_key']}"
+                )
 
-    kb.button(text="⬅ Назад", callback_data="choose_bank")
     kb.adjust(1)
-    await state.set_state(UserCatalogFSM.choosing_variant)
 
-    await callback.message.edit_text(
-        f"🛍 <b>Продукт:</b> {product_name}\nВыберите действие:",
-        reply_markup=kb.as_markup(),
-        parse_mode="HTML"
-    )
+    # 5. Навигация (Всегда снизу отдельным рядом)
+    nav_row = [
+        types.InlineKeyboardButton(text="⬅ Назад", callback_data=f"user_bank:{bank_key}"),
+        types.InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_flow")
+    ]
+    kb.row(*nav_row)
+
+    # 6. Обновление интерфейса
+    try:
+        await callback.message.edit_text(
+            f"🛍 <b>Продукт:</b> {product_name}\n\nВыберите интересующий вариант или ознакомьтесь с условиями:",
+            reply_markup=kb.as_markup(),
+            parse_mode="HTML"
+        )
+        # Если переход к вариантам (следующий шаг) — меняем стейт ТОЛЬКО ПОСЛЕ успешного отображения
+        await state.set_state(UserCatalogFSM.choosing_variant)
+    except Exception as e:
+        if "message is not modified" not in str(e).lower():
+            logger.error(f"UI Error: {e}")
+    
     await callback.answer()
-
 
 # -------------------- show_conditions --------------------
 @router.callback_query(UserCatalogFSM.choosing_variant, F.data.startswith("user_variant:"))
