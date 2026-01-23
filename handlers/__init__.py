@@ -4,6 +4,7 @@ from .start_handler import router as start_router
 from .profile_handler import router as profile_router
 from .finance_handler import router as finance_router
 from .help_handler import router as help_router
+from .privacy_handler import router as privacy_router
 from .bank_handler import router as bank_router
 from .user_handlers import router as user_router
 from .feedback_handler import router as feedback_router
@@ -34,6 +35,7 @@ def register_all_handlers(dp: Dispatcher):
     dp.include_router(profile_router)
     dp.include_router(finance_router)
     dp.include_router(help_router)
+    dp.include_router(privacy_router)
     dp.include_router(bank_router)
     dp.include_router(feedback_router)
     dp.include_router(user_router)

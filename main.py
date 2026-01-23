@@ -16,7 +16,8 @@ from jobs.weekly_report_job import send_weekly_report
 async def set_bot_commands(bot: Bot):
     commands = [
         BotCommand(command="start", description="Начать работу"),
-        BotCommand(command="help", description="Помощь")
+        BotCommand(command="help", description="Помощь"),
+        BotCommand(command="privacy", description="Политика конфиденциальности")
     ]
     await bot.set_my_commands(commands)
 

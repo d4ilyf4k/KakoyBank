@@ -1,11 +1,13 @@
 from .base import get_db_connection
 
 async def initialize_database():
-    """Инициализация и миграция базы данных SQLite"""
     async with get_db_connection() as db:
+        await db.execute("PRAGMA journal_mode=WAL;")
+        await db.execute("PRAGMA synchronous=NORMAL;")
         await db.execute("PRAGMA busy_timeout=5000;")
         await db.execute("PRAGMA foreign_keys=ON;")
-        
+        await db.execute("PRAGMA temp_store=MEMORY;")
+        await db.execute("PRAGMA optimize;")
         # ===== СОЗДАНИЕ ТАБЛИЦ =====
         await db.execute("""
         CREATE TABLE IF NOT EXISTS users (
@@ -420,6 +422,8 @@ async def initialize_database():
                 print(f"✓ Индекс {index_name} создан/проверен")
             except Exception as e:
                 print(f"❌ Ошибка создания индекса {index_name}: {e}")
+
+        await db.execute("PRAGMA optimize;")
 
         await db.commit()
         print("\n🎉 База данных полностью инициализирована и проверена")
