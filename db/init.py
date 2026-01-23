@@ -427,19 +427,5 @@ async def initialize_database():
 
         await db.execute("PRAGMA optimize;")
 
-        await db.commit()
-        wal_path = f"{DB_PATH}-wal"
-        shm_path = f"{DB_PATH}-shm"
-        
-        print("\nПроверка состояния WAL перед закрытием:")
-        if os.path.exists(wal_path):
-            size = os.path.getsize(wal_path)
-            print(f"✅ WAL файл активен: {wal_path} ({size} байт)")
-        else:
-            print("❌ WAL файл не найден (возможно, не было новых записей)")
-            
-        if os.path.exists(shm_path):
-            print(f"✅ SHM файл (shared memory) активен: {shm_path}")
-     
+        await db.commit()     
         print("\n🎉 База данных полностью инициализирована и проверена")
-        await asyncio.sleep(10)
