@@ -1,78 +1,53 @@
-MIT License with Additional Proprietary Restrictions
+Proprietary License — All Rights Reserved
 
 Copyright (c) 2025-2026 Arthur Galyas (d4ilyf4k)
 All rights reserved.
 
-PROPRIETARY ALGORITHM NOTICE:
+PROPRIETARY ALGORITHM NOTICE
 ============================
 
 The "Hotness Score" algorithm and related traffic temperature calculation
 methodology (as implemented in services/referrer_report_generator.py and
-related modules) is PROPRIETARY INTELLECTUAL PROPERTY.
+related modules) is proprietary intellectual property of the copyright holder.
 
-RESTRICTIONS ON USE:
-====================
+RESTRICTIONS ON USE
+===================
 
-1. COMMERCIAL USE PROHIBITION
-   - This Software may NOT be used for commercial purposes without explicit 
-     written permission from the copyright holder.
-   
-2. ALGORITHM EXTRACTION PROHIBITION
-   - The Hotness Score algorithm may NOT be extracted, copied, or reimplemented
-     in any other project or system.
-   - Reverse engineering of the algorithm is strictly prohibited.
-   
-3. UNAUTHORIZED REDISTRIBUTION
-   - This code may NOT be redistributed, published, or made available to third
-     parties without explicit written consent.
+1. COMMERCIAL USE
+   This software may not be used for commercial purposes without explicit
+   written permission from the copyright holder.
+
+2. ALGORITHM EXTRACTION
+   The Hotness Score algorithm may not be extracted, copied, or reimplemented
+   in any other project or system without explicit written permission.
+
+3. REDISTRIBUTION
+   This code may not be redistributed, published, or made available to third
+   parties without explicit written consent from the copyright holder.
 
 4. DERIVATIVE WORKS
-   - Any derivative works must clearly attribute the original author and maintain
-     all copyright notices.
-   - Modified versions must be marked as such and not presented as original.
+   Any derivative works permitted by the copyright holder must clearly
+   attribute the original author and retain all copyright notices.
+   Modified versions must be marked as such and must not be presented as
+   original work.
 
-ATTRIBUTION REQUIRED:
-====================
+ATTRIBUTION
+===========
 
-Any use or deployment of this Software must include the following notice:
+Any permitted use or deployment of this software must include the following
+notice, visible to end users where applicable:
 
 "Powered by ValidateReferralsBot © 2025-2026 Arthur Galyas (d4ilyf4k)"
 
-This notice must be visible to end users where applicable.
-
-MIT LICENSE TERMS:
-==================
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-DISCLAIMER:
-===========
+DISCLAIMER
+==========
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-INTELLECTUAL PROPERTY NOTICE:
-=============================
-
-The Hotness Score calculation methodology represents original research and
-development. This work is protected under copyright law and may be subject to
-patent protection in various jurisdictions.
-
-Unauthorized copying, modification, or distribution of this code or its
-algorithms is a violation of intellectual property rights and may result in
-legal action.
 
 For licensing inquiries, please contact: Arthur Galyas (d4ilyf4k)
