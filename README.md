@@ -1,4 +1,4 @@
-# ValidateReferralsBot 🤖
+# KakoyBank 🤖
 
 **Telegram-бот для банков по управлению рефереральным трафиком и аналитикой.**
 
@@ -28,7 +28,7 @@
 ## 🏗️ Архитектура
 
 ```
-ValidateReferralsBot-project/
+KakoyBank/
 ├── main.py                     # Точка входа
 ├── config/                     # Конфигурация
 │   ├── settings.py            # Загрузка переменных окружения
@@ -190,8 +190,8 @@ created_at (DATETIME)
 
 1. **Клонируйте репозиторий**
    ```bash
-   git clone https://github.com/yourusername/ValidateReferralsBot.git
-   cd ValidateReferralsBot
+   git clone https://github.com/yourusername/KakoyBank.git
+   cd KakoyBank
    ```
 
 2. **Создайте виртуальное окружение**
@@ -456,13 +456,13 @@ docker run -d --env-file .env referralbot
 ## 📞 Контакты и поддержка
 
 **Разработчик:** @d4ilyf4k  
-**Проблемы/Предложения:** [GitHub Issues](https://github.com/d4ilyf4k/ValidateReferralsBot/issues)
+**Проблемы/Предложения:** [GitHub Issues](https://github.com/d4ilyf4k/KakoyBank/issues)
 
 ---
 
 ## 🔒 Intellectual Property Notice
 
-**ValidateReferralsBot** содержит проприетарную технологию, в частности **Hotness Score™** — оригинальный алгоритм расчёта «температуры трафика».
+**KakoyBank** содержит проприетарную технологию, в частности **Hotness Score™** — оригинальный алгоритм расчёта «температуры трафика».
 
 ### Hotness Score™ — Traffic Temperature Algorithm
 
