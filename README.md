@@ -464,7 +464,7 @@ docker run -d --env-file .env referralbot
 
 ## � Intellectual Property Notice
 
-**ValidateReferralsBot** содержит запатентованную технологию, в частности **Hotness Score™** — алгоритм расчёта "температуры трафика".
+**ValidateReferralsBot** содержит проприетарную технологию, в частности **Hotness Score™** — алгоритм расчёта "температуры трафика".
 
 ### Hotness Score™ — Traffic Temperature Algorithm
 Оригинальная методология расчёта качества трафика на основе:
