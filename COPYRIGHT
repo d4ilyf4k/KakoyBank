@@ -1,99 +1,17 @@
-COPYRIGHT AND INTELLECTUAL PROPERTY NOTICE
+Copyright Notice
 
-================================================================================
+Copyright (c) 2025-2026 Arthur Galyas (d4ilyf4k)
+All rights reserved.
 
-PROJECT:    ValidateReferralsBot
-COPYRIGHT:  © 2025-2026 Arthur Galyas (d4ilyf4k)
-STATUS:     PROPRIETARY - ALL RIGHTS RESERVED
+This software and its source code, including the Hotness Score algorithm and
+related traffic temperature calculation methodology, are the original work of
+Arthur Galyas (d4ilyf4k) and are protected by copyright law.
 
-================================================================================
+Unauthorized copying, modification, or distribution of this code or its
+algorithms is a violation of the copyright holder's rights.
 
-PROPRIETARY TECHNOLOGY:
+The Hotness Score algorithm is proprietary and is not licensed for use in
+third-party projects without explicit written permission from the copyright
+holder.
 
-The "Hotness Score™" algorithm and traffic temperature calculation methodology
-is the proprietary intellectual property of Arthur Galyas (d4ilyf4k).
-
-This algorithm was developed through original research and represents a unique
-approach to measuring and quantifying traffic quality across multiple metrics:
-
-    • Conversion Rate (40%)
-    • Approval Rate (30%)
-    • Decision Speed (20%)
-    • Bonus Pool Impact (10%)
-
-================================================================================
-
-LEGAL PROTECTION:
-
-This software and its algorithms are protected under:
-
-1. COPYRIGHT LAW
-   - Russian Federation: Part IV of the Civil Code of the Russian Federation
-   - International: Berne Convention for the Protection of Literary and 
-     Artistic Works
-
-2. TRADE SECRET PROTECTION
-   - The Hotness Score formula and implementation is a protected trade secret
-   - Unauthorized disclosure is strictly prohibited
-
-3. PROPRIETARY LICENSE
-   - Distribution and use governed by the MIT License with proprietary 
-     restrictions (see LICENSE file)
-
-================================================================================
-
-RESTRICTIONS AND PROHIBITIONS:
-
-PROHIBITED USES:
-• Commercial exploitation without written permission
-• Algorithm extraction and reuse in third-party systems
-• Reverse engineering or decompilation of the algorithm
-• Redistribution of modified or unmodified code
-• Integration into competing products or platforms
-• Publication of the algorithm or methodology
-
-PERMITTED USES:
-• Educational study (with attribution)
-• Evaluation for potential licensing
-• Collaboration under written agreement
-• Any use explicitly authorized in writing by the copyright holder
-
-================================================================================
-
-ENFORCEMENT:
-
-Unauthorized use of this software or its algorithms constitutes violation of
-intellectual property law and may result in:
-
-    • Cease and desist notices
-    • DMCA takedown notices (if applicable)
-    • Civil litigation
-    • Damages and legal fees
-    • Criminal prosecution (in applicable jurisdictions)
-
-================================================================================
-
-CONTACT FOR LICENSING:
-
-For any inquiries regarding licensing, usage rights, or partnership opportunities:
-
-    Author: Arthur Galyas (d4ilyf4k)
-    
-All licensing agreements must be documented in writing and signed by both parties.
-
-================================================================================
-
-DISCLAIMER:
-
-This software is provided "AS-IS" without warranty of any kind, express or
-implied. The copyright holder assumes no liability for any damages resulting
-from use, misuse, or inability to use this software.
-
-================================================================================
-
-LAST UPDATED: January 17, 2026
-
-This notice supersedes any previous copyright or licensing claims for this
-project.
-
-================================================================================
+For licensing inquiries, please contact: Arthur Galyas (d4ilyf4k)
